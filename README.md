@@ -142,6 +142,10 @@ then:
 * [docs/windows.md](docs/windows.md) - `Sync-PubKeys.ps1` and the 1Password agent on Windows.
 * [examples/](examples) - `op-vaults.conf` and `ssh_config` templates.
 
+* [skills/1password-ssh-toolkit/SKILL.md](skills/1password-ssh-toolkit/SKILL.md) - an agent skill (Claude Code and compatible):
+  diagnosis order, safety rules and commands. Install it with
+  `cp -r skills/1password-ssh-toolkit ~/.claude/skills/` (or into a project's `.claude/skills/`).
+
 Every script prints its options with `-h`.
 
 ## Security model

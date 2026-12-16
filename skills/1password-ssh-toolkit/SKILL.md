@@ -1,0 +1,56 @@
+---
+name: 1password-ssh-toolkit
+description: Set up, diagnose and repair SSH keys stored in 1Password with OpenSSH and Git (macOS, Linux, Windows, headless). Use when ssh or git fails with "Permission denied (publickey)", "invalid format", "The agent has no identities", "Too many authentication failures", when commits show Unverified, or when asked to sync public keys, load keys into an agent, or configure signing / authentication for a repository.
+---
+
+# 1Password SSH toolkit
+
+Helpers of this repository (`bin/`, `windows/`, `docs/`). Read the matching file in `docs/` before changing anything non-trivial.
+
+## Mental model (get this right first)
+
+- The **private** key lives only in 1Password. An **SSH agent** signs with it.
+- The **public** key file (`~/.ssh/pub/<item title>.pub`) is only a *selector*: it tells ssh which agent key to use (`IdentityFile x.pub` + `IdentitiesOnly yes`).
+- A `.pub` file does not authenticate anything by itself. `Load key "...pub": invalid format` followed by `Permission denied (publickey)` almost always means **the agent holds no matching key**.
+
+## Safety rules
+
+- Never print, log, copy or write a private key or a service account token. Only the `public key` field is ever needed.
+- Never put a token in `op-vaults.conf`: it holds environment variable *names*.
+- Do not edit `~/.ssh/config`, `agent.toml` or global git config without telling the user what you change. Repository-local git config (what `git-config.sh` writes) is fine when asked.
+- Diagnostics below are read-only; run them first.
+
+## Diagnose, in this order
+
+1. Which agent does ssh use? `ssh -G github.com | grep -i identityagent`, and `grep -n IdentityAgent ~/.ssh/config`. `$SSH_AUTH_SOCK` is overridden by `IdentityAgent`, so a mismatch with the shell variable is normal.
+2. Does that agent hold keys? Run `ssh-add -L` with `SSH_AUTH_SOCK` set to the agent socket:
+   - macOS app: `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock`
+   - Linux app: `~/.1password/agent.sock`
+   - headless: `$XDG_RUNTIME_DIR/openssh_agent`
+   - Windows: named pipe, plain `ssh-add -L`
+3. Empty agent (desktop app): the item is not category **SSH Key**, or its vault is missing from `~/.config/1Password/ssh/agent.toml` (`[[ssh-keys]]` + `vault = "<name>"`; restart the app), or *Use the SSH agent* is off in Settings > Developer. Headless: run `load-keys.sh`.
+4. Agent has the key but login fails: wrong key offered. Pin it: `ssh -o IdentitiesOnly=yes -i ~/.ssh/pub/<item>.pub ...`, then check the key is registered on GitHub as an *Authentication Key* (signing needs a separate *Signing Key* registration).
+5. `.pub` missing or stale: run `sync-pubkeys`.
+
+## Tools
+
+| Task | Command |
+|------|---------|
+| Export public keys (desktop app) | `~/.ssh/sync-pubkeys.sh -u -p` (`-u` ignores a service account token that would hide personal vaults; `-p` prunes files it generated). Windows: `windows\Sync-PubKeys.ps1 -IgnoreServiceAccount -Prune` |
+| Load private keys into an agent (headless only) | `~/.ssh/load-keys.sh [-v vault] [-t 8h] [-r]` |
+| Sign commits **and** pin the push/fetch key for one repo | inside the repo: `~/.ssh/git-config.sh -e <verified-email> -u <github-account>` (`-k file` instead of `-u`, `-n` skips `core.sshCommand`, `-m agent` forces headless mode). Windows: `windows\Git-Config.ps1 -Email ... -GitHubUser ...` |
+
+Scripts print their options with `-h`. Exit codes of the sync/load scripts: 0 ok, 1 usage/prerequisite, 2 nothing found, 3 partial failure.
+
+## What `git-config.sh` / `Git-Config.ps1` write (local config only)
+
+`user.email`, `gpg.format=ssh`, `user.signingkey` (public key text), `gpg.ssh.program` (`op-ssh-sign` or the `~/.ssh/git-ssh-sign` wrapper), `commit.gpgsign`, `tag.gpgsign`, and `core.sshCommand = ssh -o IdentitiesOnly=yes -i '<key>.pub'`. After running it, verify with `git config --local --list` and a test signature, not by assuming.
+
+## Common pitfalls
+
+- `sync-pubkeys` returns nothing / `[]`: `OP_SERVICE_ACCOUNT_TOKEN` is set and hides the personal vaults. Use `-u`.
+- "Unverified" on GitHub: key not registered as *Signing Key*, or the commit email is not verified for that account.
+- Several GitHub accounts on one machine: always pin the authentication key per repository (`core.sshCommand`).
+- `libssh` (Ansible `network_cli`) does not expand variables in `IdentityAgent`: use a literal path. A `.pub` passed as private key does not work with `libssh`.
+- Git Bash: `bin/git-config.sh` works as is. Git needs `C:/...` style paths for `gpg.ssh.program`; the script converts them.
+- The Windows PowerShell scripts and the desktop-app paths are documented but not fully tested end to end; say so when a Windows or macOS-specific step fails, and ask the user for the exact error.
