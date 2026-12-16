@@ -20,7 +20,9 @@ cd /path/to/repo
 ~/.ssh/git-config.sh -e <verified-email> -u <github-account>      # or answer the prompts
 ```
 
-Options: `-e` email, `-u` GitHub account, `-k` public key file (instead of `-u`), `-m auto|1password|agent`.
+Options: `-e` email, `-u` GitHub account, `-k` public key file (instead of `-u`), `-m auto|1password|agent`, `-n` do not pin the authentication key.
+
+The script also sets `core.sshCommand` to `ssh -o IdentitiesOnly=yes -i <same .pub file>`, so `git fetch` / `git push` authenticate with that key and no other. The key must therefore also be registered on GitHub as an **Authentication Key** (a key can be registered twice, once per type).
 
 ## Two modes
 
@@ -34,8 +36,8 @@ tells you whether the agent holds the key.
 
 ## Several GitHub accounts on one machine
 
-Signing uses the key you pass, but `git push` authenticates with whatever ssh offers first. Pin the authentication key per
-repository:
+Signing uses the key you pass, but `git push` authenticates with whatever ssh offers first. `git-config.sh` therefore pins
+the authentication key per repository (`core.sshCommand`, see above). To change it by hand:
 
 ```bash
 git config --local core.sshCommand "ssh -o IdentitiesOnly=yes -i $HOME/.ssh/pub/id_ed25519_<account>_github.pub"

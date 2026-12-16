@@ -41,24 +41,30 @@
 #                openssh_agent), ~/.ssh/agent.sock, and the 1Password
 #                agent sockets (Linux and macOS).
 #
+# It also pins the key used to AUTHENTICATE (git fetch / push) through
+# core.sshCommand, so a machine with several GitHub accounts (several keys in
+# the agent) always presents the right key. Use -n to skip this.
+#
 # The key is the PUBLIC file ~/.ssh/pub/id_ed25519_<account>_github.pub, as
 # exported by sync-pubkeys.sh. No private key is ever read by this script.
 #
 # USAGE (inside a Git repository)
-#   ./git-config.sh [-e email] [-u github_account] [-m auto|1password|agent] [-k pubkey_file]
+#   ./git-config.sh [-e email] [-u github_account] [-m auto|1password|agent] [-k pubkey_file] [-n]
+#     -n  do not set core.sshCommand (leave authentication to ~/.ssh/config)
 #   Missing -e / -u values are asked interactively.
 #
 # REQUIREMENTS: git >= 2.34, OpenSSH ssh-keygen >= 8.2 (macOS 12+, any recent Linux).
 # Compatible with bash 3.2 (macOS default).
 set -euo pipefail
 
-mode="auto"; verifiedEmail=""; githubUser=""; pubKeyFile=""
-while getopts "e:u:m:k:h" opt; do
+mode="auto"; verifiedEmail=""; githubUser=""; pubKeyFile=""; pinAuthKey=1
+while getopts "e:u:m:k:nh" opt; do
   case "$opt" in
     e) verifiedEmail="$OPTARG" ;;
     u) githubUser="$OPTARG" ;;
     m) mode="$OPTARG" ;;
     k) pubKeyFile="$OPTARG" ;;
+    n) pinAuthKey=0 ;;
     *) sed -n '/^# USAGE/,/^# REQUIREMENTS/p' "$0" | sed '$d' >&2; exit 1 ;;
   esac
 done
@@ -174,6 +180,18 @@ else
     fi
     echo "  op read 'op://<vault>/<item>/private_key?ssh-format=openssh' | ssh-add -" >&2
   fi
+fi
+
+# Pin the authentication key for this repository.
+# Why: the agent may hold keys of several GitHub accounts and ssh offers them in
+# turn; GitHub authenticates the first one it knows, which may be the account
+# that has no access to this repository. "IdentitiesOnly=yes" + "-i <file>.pub"
+# restricts ssh to the one matching key (the agent still does the signing, so
+# the .pub file is only a selector). Git runs this string through a shell, hence
+# the quotes around the path (it may contain spaces).
+if [ "$pinAuthKey" = 1 ]; then
+  git config --local core.sshCommand "ssh -o IdentitiesOnly=yes -i '$pubKeyFile'"
+  echo "Authentication key pinned: core.sshCommand uses $pubKeyFile"
 fi
 
 git config --local commit.gpgsign true
