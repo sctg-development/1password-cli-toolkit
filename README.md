@@ -1,35 +1,87 @@
 # 1password-cli-toolkit
 
-Small shell and PowerShell helpers that use SSH keys stored in **1Password**
-with OpenSSH and Git, on **macOS, Linux and Windows**, with or without the
-1Password desktop app.
+Small shell and PowerShell helpers to use SSH keys stored in **1Password** with
+OpenSSH and Git, on **macOS, Linux and Windows**, with or without the 1Password
+desktop app.
+
+## The idea in 30 seconds
+
+Your SSH key has two halves, and they live in different places:
+
+| Half | Where it lives | Role |
+|------|----------------|------|
+| **Private** key | Only in 1Password | Signs the login / the commit. It never touches the disk. |
+| **Public** key | A `.pub` file in `~/.ssh/pub/` | Tells `ssh` **which** key to ask the agent for. Not secret. |
+
+An *SSH agent* is the program that holds the private keys and signs on behalf of
+`ssh` and `git`. This toolkit makes sure that (1) an agent holds your keys and
+(2) the matching `.pub` files exist.
+
+> A `.pub` file alone does **not** let you log in. If the agent is empty,
+> `ssh -i key.pub ...` fails with `invalid format` (ssh falls back to reading the
+> `.pub` as a private key) followed by `Permission denied (publickey)`.
+
+## Tools
 
 | Tool | Platform | What it does |
 |------|----------|--------------|
-| [`bin/sync-pubkeys.sh`](bin/sync-pubkeys.sh) | macOS, Linux | Exports the **public** half of every SSH key of your vaults to `~/.ssh/pub/<item>.pub` |
+| [`bin/sync-pubkeys.sh`](bin/sync-pubkeys.sh) | macOS, Linux | Exports the **public** half of every SSH key of your vaults to `~/.ssh/pub/<item title>.pub` |
 | [`windows/Sync-PubKeys.ps1`](windows/Sync-PubKeys.ps1) | Windows | Same, in PowerShell |
-| [`bin/load-keys.sh`](bin/load-keys.sh) | macOS, Linux (headless) | Loads the private keys into a local `ssh-agent` through a service account, never writing them to disk |
+| [`bin/load-keys.sh`](bin/load-keys.sh) | macOS, Linux (**headless only**) | Loads the private keys into a local `ssh-agent` through a service account, never writing them to disk |
 | [`bin/git-config.sh`](bin/git-config.sh) | macOS, Linux | Configures one Git repository to sign commits and tags with an SSH key from 1Password |
 
 ## Which setup is mine?
 
 ```
 Do you have the 1Password desktop app on this machine?
-├── yes ──► enable its SSH agent (Settings > Developer), then
-│           run sync-pubkeys (so ssh knows WHICH key to ask for) and git-config
-└── no  ──► headless server / CI box
-            use a service account: load-keys.sh feeds a plain ssh-agent
-            (see docs/headless.md), then sync-pubkeys + git-config as above
+├── yes ──► Setup A: the app's SSH agent holds the keys.
+│           You only need sync-pubkeys.sh (and git-config.sh for signing).
+└── no  ──► Setup B: headless server / CI box.
+            A service account feeds a plain ssh-agent with load-keys.sh
+            (see docs/headless.md), then sync-pubkeys.sh and git-config.sh.
 ```
 
-* **With the desktop app** the private keys never leave 1Password: the app's own
-  agent signs. You only need the public key files on disk, so that OpenSSH can
-  select the right key (`IdentityFile ~/.ssh/pub/<name>.pub` + `IdentitiesOnly yes`).
-* **Without it** (no screen, no app) the 1Password agent is not available.
-  `load-keys.sh` reads the keys with a read-only service account and pipes them
-  straight into `ssh-add`, with a lifetime so the agent forgets them.
+## Setup A: desktop app (macOS, Linux, Windows)
 
-## Quick start
+**1. Put the keys in 1Password.** Each key must be an item of category **SSH Key**
+(not a Secure Note or a bare `.pub` file). Name items `id_ed25519_<account>_github`
+style, or `user@host`; the item title becomes the `.pub` file name.
+
+**2. Enable the app's agent.** Settings > Developer > *Use the SSH agent*.
+Also enable *Integrate with 1Password CLI* (needed by `sync-pubkeys.sh`).
+
+**3. Expose the right vaults.** By default the agent only offers keys from the
+*Private* / *Personal* vault. For keys stored in other vaults, list them in
+`~/.config/1Password/ssh/agent.toml` (Windows: `%LOCALAPPDATA%\1Password\config\ssh\agent.toml`):
+
+```toml
+[[ssh-keys]]
+vault = "Infrastructure"
+
+[[ssh-keys]]
+vault = "GitHub"
+```
+
+**4. Point ssh at the app's agent** in `~/.ssh/config` (use a literal path):
+
+```
+Host *
+  IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"   # macOS
+  # IdentityAgent ~/.1password/agent.sock                                            # Linux
+```
+
+**5. Check that the agent really holds your keys.** This is the test to run first
+whenever something fails:
+
+```bash
+# macOS; on Linux use SSH_AUTH_SOCK=~/.1password/agent.sock
+SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -L
+```
+
+You must see one line per key. `The agent has no identities` means step 1 or 3 is
+wrong (see [Troubleshooting](#troubleshooting)).
+
+**6. Export the public keys and select them per host.**
 
 ```bash
 git clone git@github.com:sctg-development/1password-cli-toolkit.git
@@ -37,19 +89,50 @@ cd 1password-cli-toolkit
 install -d -m 700 ~/.ssh
 install -m 700 bin/*.sh ~/.ssh/        # the scripts look for each other in ~/.ssh
 
-# 1. export public keys   (desktop app, or a service account token in the environment)
-~/.ssh/sync-pubkeys.sh
+~/.ssh/sync-pubkeys.sh -u -p           # -u: use the app, not a service account; -p: prune stale files
+```
 
-# 2. headless only: load private keys into an agent (see docs/headless.md for the config file)
-cp examples/op-vaults.conf.example ~/.ssh/op-vaults.conf && chmod 600 ~/.ssh/op-vaults.conf
-~/.ssh/load-keys.sh
+```
+# ~/.ssh/config
+Host github.com
+  IdentityFile ~/.ssh/pub/id_ed25519_<account>_github.pub
+  IdentitiesOnly yes          # offer ONLY this key, see "Too many authentication failures"
+```
 
-# 3. sign the commits of a repository
+Test: `ssh -T git@github.com`.
+
+**7. (Optional) Sign commits** with the same key:
+
+```bash
 cd /path/to/your/repo
 ~/.ssh/git-config.sh -e <verified-email> -u <github-account>
 ```
 
-On Windows: [docs/windows.md](docs/windows.md).
+Windows: follow [docs/windows.md](docs/windows.md) instead of steps 3 to 6.
+
+## Setup B: headless machine (service account)
+
+No desktop app means no 1Password agent. Follow [docs/headless.md](docs/headless.md):
+create read-only service accounts, declare their token variables in
+`~/.ssh/op-vaults.conf` (template: [examples/op-vaults.conf.example](examples/op-vaults.conf.example)),
+then:
+
+```bash
+~/.ssh/load-keys.sh          # private keys -> local ssh-agent, 8 h lifetime
+~/.ssh/sync-pubkeys.sh       # public keys  -> ~/.ssh/pub
+```
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| `Load key "...pub": invalid format` then `Permission denied (publickey)` | The agent holds no matching key, so ssh tried to parse the `.pub` as a private key. Run the `ssh-add -L` check (step 5). |
+| `ssh-add -L`: `The agent has no identities` | The item is not of category *SSH Key*, or its vault is not listed in `agent.toml`. Restart 1Password after editing `agent.toml`. |
+| `ssh-add -L` fails with `Error connecting to agent` | The *Use the SSH agent* option is off, or the app is not running / locked. |
+| `ssh-add -L` works only with the explicit socket, not in your shell | `SSH_AUTH_SOCK` points to the system agent. That is fine: `IdentityAgent` in `~/.ssh/config` overrides it for `ssh` and `git`. |
+| `Too many authentication failures` | The agent offered all its keys and the server gave up (`MaxAuthTries`). Add `IdentitiesOnly yes` and an `IdentityFile ...pub` to the host. |
+| `sync-pubkeys.sh` finds nothing (`[]`) | `OP_SERVICE_ACCOUNT_TOKEN` is set and hides your own vaults. Use `-u`. |
+| Commit shows *Unverified* on GitHub | See [docs/commit-signing.md](docs/commit-signing.md). |
 
 ## Documentation
 
@@ -57,6 +140,8 @@ On Windows: [docs/windows.md](docs/windows.md).
 * [docs/commit-signing.md](docs/commit-signing.md) - signing Git commits with a 1Password key, troubleshooting.
 * [docs/windows.md](docs/windows.md) - `Sync-PubKeys.ps1` and the 1Password agent on Windows.
 * [examples/](examples) - `op-vaults.conf` and `ssh_config` templates.
+
+Every script prints its options with `-h`.
 
 ## Security model
 
