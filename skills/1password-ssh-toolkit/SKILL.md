@@ -39,6 +39,7 @@ Helpers of this repository (`bin/`, `windows/`, `docs/`). Read the matching file
 | Export public keys (desktop app) | `~/.ssh/sync-pubkeys.sh -u -p` (`-u` ignores a service account token that would hide personal vaults; `-p` prunes files it generated). Windows: `windows\Sync-PubKeys.ps1 -IgnoreServiceAccount -Prune` |
 | Load private keys into an agent (headless only) | `~/.ssh/load-keys.sh [-v vault] [-t 8h] [-r]` |
 | Sign commits **and** pin the push/fetch key for one repo | inside the repo: `~/.ssh/git-config.sh -e <verified-email> -u <github-account>` (`-k file` instead of `-u`, `-n` skips `core.sshCommand`, `-m agent` forces headless mode). Windows: `windows\Git-Config.ps1 -Email ... -GitHubUser ...` |
+| Clone a GitHub repo with the right key and configure it | `~/.ssh/git-clone.sh -u <github-account> -e <verified-email> git@github.com:<owner>/<repo>.git [dir]` (only GitHub SSH URLs accepted; `-k`, `-m`, `-n` as for git-config.sh). Windows: `windows\Git-Clone.ps1 -GitHubUser ... -Email ... <url>` |
 
 Scripts print their options with `-h`. Exit codes of the sync/load scripts: 0 ok, 1 usage/prerequisite, 2 nothing found, 3 partial failure.
 

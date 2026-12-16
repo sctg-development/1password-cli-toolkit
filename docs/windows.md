@@ -49,6 +49,16 @@ It finds `op-ssh-sign.exe` (`%LOCALAPPDATA%\Microsoft\WindowsApps\` or `%Program
 **Git Bash alternative:** `bin/git-config.sh` runs unchanged in Git Bash and finds `op-ssh-sign.exe` the same way:
 `bash bin/git-config.sh -e <verified-email> -u <account>`.
 
+**Cloning:** `windows\Git-Clone.ps1` validates a GitHub SSH URL, clones with the key pinned, then calls `Git-Config.ps1`
+in the clone (it must stay in the same folder):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\path\to\windows\Git-Clone.ps1 -GitHubUser <account> -Email <verified-email> git@github.com:<owner>/<repo>.git
+```
+
+Parameters: `-Url`, `-Directory`, `-GitHubUser`, `-Email`, `-KeyFile`, `-SignerPath`, `-Dir`, `-NoPinAuthKey`.
+Git Bash alternative: `bash bin/git-clone.sh -u <account> -e <email> <url>`.
+
 See [commit-signing.md](commit-signing.md) for the GitHub-side requirements.
 
 > This page follows 1Password's documentation; the Windows tooling has not been tested end to end in this release

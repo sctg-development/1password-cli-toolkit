@@ -24,6 +24,20 @@ Options: `-e` email, `-u` GitHub account, `-k` public key file (instead of `-u`)
 
 The script also sets `core.sshCommand` to `ssh -o IdentitiesOnly=yes -i <same .pub file>`, so `git fetch` / `git push` authenticate with that key and no other. The key must therefore also be registered on GitHub as an **Authentication Key** (a key can be registered twice, once per type).
 
+## Cloning with the right key
+
+`bin/git-clone.sh` (Windows: `windows/Git-Clone.ps1`) clones and configures in one step:
+
+```bash
+~/.ssh/git-clone.sh -u <github-account> -e <verified-email> git@github.com:<owner>/<repo>.git [directory]
+```
+
+It validates the URL first (only `git@github.com:<owner>/<repo>[.git]` and `ssh://git@github.com[:22]/<owner>/<repo>[.git]`
+are accepted), clones with `-c core.sshCommand="ssh -o IdentitiesOnly=yes -i <key>.pub"` so the first network call already
+uses the right key, then runs `git-config.sh` inside the clone. `-u` defaults, when omitted, to a prompt proposing the
+repository owner; `-e` is asked by `git-config.sh` when omitted. `-k`, `-m` and `-n` are passed through. The target
+directory defaults to the repository name and must not exist or must be empty.
+
 ## Two modes
 
 | Mode | Chosen when | How Git signs |

@@ -30,6 +30,8 @@ An *SSH agent* is the program that holds the private keys and signs on behalf of
 | [`bin/load-keys.sh`](bin/load-keys.sh) | macOS, Linux (**headless only**) | Loads the private keys into a local `ssh-agent` through a service account, never writing them to disk |
 | [`bin/git-config.sh`](bin/git-config.sh) | macOS, Linux, **Git Bash (Windows)** | Configures one Git repository to sign commits and tags, and to authenticate (`core.sshCommand`), with an SSH key from 1Password |
 | [`windows/Git-Config.ps1`](windows/Git-Config.ps1) | Windows | Same, in PowerShell (desktop app mode only) |
+| [`bin/git-clone.sh`](bin/git-clone.sh) | macOS, Linux, **Git Bash (Windows)** | Clones a GitHub SSH URL with the right key, then runs `git-config.sh` in the clone |
+| [`windows/Git-Clone.ps1`](windows/Git-Clone.ps1) | Windows | Same, in PowerShell |
 
 ## Which setup is mine?
 
@@ -108,6 +110,14 @@ Test: `ssh -T git@github.com`.
 cd /path/to/your/repo
 ~/.ssh/git-config.sh -e <verified-email> -u <github-account>
 ```
+
+**Cloning a new repository** does both steps at once (the key is pinned before the clone, so the right account is used from the first call):
+
+```bash
+~/.ssh/git-clone.sh -u <github-account> -e <verified-email> git@github.com:<owner>/<repo>.git [directory]
+```
+
+The URL must be a GitHub SSH URL (`git@github.com:owner/repo.git` or `ssh://git@github.com/owner/repo.git`); anything else is refused.
 
 Windows: follow [docs/windows.md](docs/windows.md) instead of steps 3 to 6.
 
