@@ -1,0 +1,9 @@
+# ~/.ssh/op-vaults.conf  (chmod 600)
+#
+# One line per vault read by sync-pubkeys.sh and load-keys.sh:
+#   <vault uuid>  <NAME of the env variable holding that vault's service account token>  [label]
+#
+# Only the variable NAME goes here. Never put a token in this file.
+# Find vault UUIDs with: op vault list
+aaaaaaaaaaaaaaaaaaaaaaaaaa  OP_SERVICE_ACCOUNT_TOKEN_INFRA   Infrastructure
+bbbbbbbbbbbbbbbbbbbbbbbbbb  OP_SERVICE_ACCOUNT_TOKEN_GITHUB  GitHub

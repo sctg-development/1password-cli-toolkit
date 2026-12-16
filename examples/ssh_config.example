@@ -1,0 +1,20 @@
+# ~/.ssh/config
+
+# Headless machine: the agent fed by load-keys.sh (systemd user agent).
+# Literal path, not ${XDG_RUNTIME_DIR}: libssh does not expand variables.
+# On a machine with the 1Password desktop app, use its socket instead:
+#   Linux: ~/.1password/agent.sock
+#   macOS: ~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock
+Host *
+  IdentityAgent /run/user/1000/openssh_agent
+
+# Select ONE key of the agent per host with its public file (see sync-pubkeys.sh),
+# so the server never sees more keys than MaxAuthTries allows.
+Host github.com
+  IdentityFile ~/.ssh/pub/id_ed25519_<account>_github.pub
+  IdentitiesOnly yes
+
+Host server1
+  User root
+  IdentityFile ~/.ssh/pub/id_ed25519_infra.pub
+  IdentitiesOnly yes
