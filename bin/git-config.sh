@@ -23,7 +23,7 @@
 # git-config.sh
 # =============
 # Configure the CURRENT Git repository to sign commits and tags with an SSH key
-# stored in 1Password, on macOS and Linux, desktop or headless.
+# stored in 1Password, on macOS, Linux and Windows (Git Bash), desktop or headless.
 #
 # It picks the signing method automatically (-m to force one):
 #
@@ -54,7 +54,7 @@
 #   Missing -e / -u values are asked interactively.
 #
 # REQUIREMENTS: git >= 2.34, OpenSSH ssh-keygen >= 8.2 (macOS 12+, any recent Linux).
-# Compatible with bash 3.2 (macOS default).
+# Compatible with bash 3.2 (macOS default) and Git Bash on Windows.
 set -euo pipefail
 
 mode="auto"; verifiedEmail=""; githubUser=""; pubKeyFile=""; pinAuthKey=1
@@ -82,12 +82,27 @@ fi
 [ -f "$pubKeyFile" ] || { echo "Public key not found: $pubKeyFile" >&2; exit 1; }
 
 # ---------------------------------------------------- 1Password desktop app --
+signer=""
 case "$(uname -s)" in
   Darwin) signer="/Applications/1Password.app/Contents/MacOS/op-ssh-sign" ;;
   Linux)  signer="/opt/1Password/op-ssh-sign" ;;
+  MINGW*|MSYS*|CYGWIN*)
+    # Git Bash on Windows. $LOCALAPPDATA / $ProgramFiles hold Windows-style
+    # paths (C:\...), which cygpath -u turns into the /c/... form bash can test.
+    # Two known install locations, the per-user App Installer link first.
+    for c in "${LOCALAPPDATA:-}/Microsoft/WindowsApps/op-ssh-sign.exe" \
+             "${ProgramFiles:-}/1Password/app/8/op-ssh-sign.exe"; do
+      [ "$c" != "/Microsoft/WindowsApps/op-ssh-sign.exe" ] || continue
+      c="$(cygpath -u "$c" 2>/dev/null || printf '%s' "$c")"
+      if [ -x "$c" ]; then signer="$c"; break; fi
+    done ;;
   *)      echo "Unsupported OS: $(uname -s)" >&2; exit 1 ;;
 esac
-[ -x "$signer" ] || signer="$(command -v op-ssh-sign || true)"
+[ -n "$signer" ] && [ -x "$signer" ] || signer="$(command -v op-ssh-sign || command -v op-ssh-sign.exe || true)"
+# Git itself is a native Windows program there: give it a C:/... path, not /c/...
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) [ -z "$signer" ] || signer="$(cygpath -m "$signer")" ;;
+esac
 
 if [ "$mode" = auto ]; then
   if [ -n "$signer" ]; then mode=1password; else mode=agent; fi

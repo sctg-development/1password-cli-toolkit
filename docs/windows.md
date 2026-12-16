@@ -33,20 +33,23 @@ Host github.com
   IdentitiesOnly yes
 ```
 
-## 4. Signing commits
+## 4. Signing commits and pinning the authentication key
 
-`git-config.sh` is a bash script (Git for Windows ships a bash). Without it, set the same options by hand, using the helper
-path that 1Password shows under *key > ... > Configure Commit Signing > Copy Snippet*:
+Run, inside the repository (PowerShell):
 
 ```powershell
-git config --local user.email "<verified-email>"
-git config --local gpg.format ssh
-git config --local user.signingkey (Get-Content "$HOME\.ssh\pub\id_ed25519_<account>_github.pub" -TotalCount 1)
-git config --local gpg.ssh.program "<path to op-ssh-sign.exe from the snippet>"
-git config --local commit.gpgsign true
-git config --local tag.gpgsign true
+powershell -ExecutionPolicy Bypass -File C:\path\to\windows\Git-Config.ps1 -Email <verified-email> -GitHubUser <account>
 ```
+
+It finds `op-ssh-sign.exe` (`%LOCALAPPDATA%\Microsoft\WindowsApps\` or `%ProgramFiles%\1Password\app\8\`; use
+`-SignerPath` otherwise) and sets `user.email`, `gpg.format`, `user.signingkey`, `gpg.ssh.program`, `commit.gpgsign`,
+`tag.gpgsign` and `core.sshCommand` (the authentication key, `-NoPinAuthKey` to skip). Parameters: `-Email`, `-GitHubUser`,
+`-KeyFile`, `-SignerPath`, `-Dir`, `-NoPinAuthKey`.
+
+**Git Bash alternative:** `bin/git-config.sh` runs unchanged in Git Bash and finds `op-ssh-sign.exe` the same way:
+`bash bin/git-config.sh -e <verified-email> -u <account>`.
 
 See [commit-signing.md](commit-signing.md) for the GitHub-side requirements.
 
-> This page follows 1Password's documentation; the Windows tooling has not been tested end to end in this release.
+> This page follows 1Password's documentation; the Windows tooling has not been tested end to end in this release
+> (the PowerShell scripts were only syntax-checked with PowerShell 7.4, and `Git-Config.ps1` run on macOS with `-SignerPath`).

@@ -28,7 +28,8 @@ An *SSH agent* is the program that holds the private keys and signs on behalf of
 | [`bin/sync-pubkeys.sh`](bin/sync-pubkeys.sh) | macOS, Linux | Exports the **public** half of every SSH key of your vaults to `~/.ssh/pub/<item title>.pub` |
 | [`windows/Sync-PubKeys.ps1`](windows/Sync-PubKeys.ps1) | Windows | Same, in PowerShell |
 | [`bin/load-keys.sh`](bin/load-keys.sh) | macOS, Linux (**headless only**) | Loads the private keys into a local `ssh-agent` through a service account, never writing them to disk |
-| [`bin/git-config.sh`](bin/git-config.sh) | macOS, Linux | Configures one Git repository to sign commits and tags with an SSH key from 1Password |
+| [`bin/git-config.sh`](bin/git-config.sh) | macOS, Linux, **Git Bash (Windows)** | Configures one Git repository to sign commits and tags, and to authenticate (`core.sshCommand`), with an SSH key from 1Password |
+| [`windows/Git-Config.ps1`](windows/Git-Config.ps1) | Windows | Same, in PowerShell (desktop app mode only) |
 
 ## Which setup is mine?
 
