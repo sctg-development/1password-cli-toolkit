@@ -33,6 +33,21 @@ Host github.com
   IdentitiesOnly yes
 ```
 
+## Git must use the Windows OpenSSH client
+
+Git for Windows ships its own MSYS `ssh.exe` (`C:\Program Files\Git\usr\bin\ssh.exe`), and that is the one `git` runs by
+default. It cannot talk to the 1Password agent (a Windows named pipe, `\\.\pipe\openssh-ssh-agent`), so it sees no key and
+you get `Load key "...pub": invalid format` followed by `Permission denied (publickey)`, even though `ssh -T git@github.com`
+works in PowerShell. `Git-Config.ps1`, `Git-Clone.ps1` and the Git Bash scripts therefore write
+`core.sshCommand = C:/Windows/System32/OpenSSH/ssh.exe -o IdentitiesOnly=yes -i '<key>.pub'`.
+
+* A repository configured by an older version: re-run `Git-Config.ps1` in it, or set `core.sshCommand` by hand (see
+  [commit-signing.md](commit-signing.md)).
+* A repository that does not pin a key: `git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe`.
+* `ssh-add -L` lists no key: the agent only exposes the vaults named in
+  `%LOCALAPPDATA%\1Password\config\ssh\agent.toml`. Neither the file nor its folder exists by default; create them (see the
+  README, Setup A). The first use of a key also needs an approval in the 1Password window.
+
 ## 4. Signing commits and pinning the authentication key
 
 Run, inside the repository (PowerShell):
@@ -61,5 +76,5 @@ Git Bash alternative: `bash bin/git-clone.sh -u <account> -e <email> <url>`.
 
 See [commit-signing.md](commit-signing.md) for the GitHub-side requirements.
 
-> This page follows 1Password's documentation; the Windows tooling has not been tested end to end in this release
-> (the PowerShell scripts were only syntax-checked with PowerShell 7.4, and `Git-Config.ps1` run on macOS with `-SignerPath`).
+> The clone and authentication path of `Git-Clone.ps1` / `Git-Config.ps1` was tested on Windows 11 with Windows OpenSSH 9.5
+> and the 1Password agent. Commit signing through `op-ssh-sign.exe` has not been exercised end to end.

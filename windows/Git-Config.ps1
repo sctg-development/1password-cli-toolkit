@@ -146,7 +146,9 @@ if ($pubKey -notmatch '^(ssh-|ecdsa-|sk-)') { throw "$KeyFile does not look like
 
 if (-not $NoPinAuthKey) {
   $keyForSsh = ConvertTo-GitPath (Resolve-Path -LiteralPath $KeyFile).Path
-  [void](Invoke-Git @('config', '--local', 'core.sshCommand', "ssh -o IdentitiesOnly=yes -i '$keyForSsh'"))
+  # Windows OpenSSH client: Git for Windows' bundled MSYS ssh cannot reach the 1Password agent pipe.
+  $sshExe = ConvertTo-GitPath "$env:SystemRoot\System32\OpenSSH\ssh.exe"
+  [void](Invoke-Git @('config', '--local', 'core.sshCommand', "$sshExe -o IdentitiesOnly=yes -i '$keyForSsh'"))
   "Authentication key pinned: core.sshCommand uses $keyForSsh"
 }
 

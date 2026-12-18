@@ -57,6 +57,9 @@ the authentication key per repository (`core.sshCommand`, see above). To change 
 git config --local core.sshCommand "ssh -o IdentitiesOnly=yes -i $HOME/.ssh/pub/id_ed25519_<account>_github.pub"
 ```
 
+On Windows use `C:/Windows/System32/OpenSSH/ssh.exe` instead of `ssh`: Git's bundled MSYS ssh cannot use the 1Password
+agent (the scripts do this for you, see [windows.md](windows.md)).
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

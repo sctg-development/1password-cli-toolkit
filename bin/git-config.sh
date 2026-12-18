@@ -204,8 +204,16 @@ fi
 # restricts ssh to the one matching key (the agent still does the signing, so
 # the .pub file is only a selector). Git runs this string through a shell, hence
 # the quotes around the path (it may contain spaces).
+# Git Bash on Windows: Git for Windows bundles an MSYS ssh that cannot reach the
+# 1Password agent (a Windows named pipe), so use the Windows OpenSSH client.
+sshBin="ssh"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    winSsh="$(cygpath -m "${SYSTEMROOT:-${SystemRoot:-C:/Windows}}")/System32/OpenSSH/ssh.exe"
+    [ ! -x "$(cygpath -u "$winSsh")" ] || sshBin="$winSsh" ;;
+esac
 if [ "$pinAuthKey" = 1 ]; then
-  git config --local core.sshCommand "ssh -o IdentitiesOnly=yes -i '$pubKeyFile'"
+  git config --local core.sshCommand "$sshBin -o IdentitiesOnly=yes -i '$pubKeyFile'"
   echo "Authentication key pinned: core.sshCommand uses $pubKeyFile"
 fi
 

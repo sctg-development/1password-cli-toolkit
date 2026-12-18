@@ -11,7 +11,7 @@ Helpers of this repository (`bin/`, `windows/`, `docs/`). Read the matching file
 
 - The **private** key lives only in 1Password. An **SSH agent** signs with it.
 - The **public** key file (`~/.ssh/pub/<item title>.pub`) is only a *selector*: it tells ssh which agent key to use (`IdentityFile x.pub` + `IdentitiesOnly yes`).
-- A `.pub` file does not authenticate anything by itself. `Load key "...pub": invalid format` followed by `Permission denied (publickey)` almost always means **the agent holds no matching key**.
+- A `.pub` file does not authenticate anything by itself. `Load key "...pub": invalid format` followed by `Permission denied (publickey)` almost always means **the agent holds no matching key**. On Windows there is a second cause: `ssh -T git@github.com` works but `git` fails the same way, because git runs Git for Windows' bundled MSYS ssh, which cannot reach the agent's named pipe. Fix: `core.sshCommand` must start with `C:/Windows/System32/OpenSSH/ssh.exe` (the scripts set it; `git ls-remote` with `-c core.sshCommand=...` confirms). If `ssh-add -L` is empty on Windows, `%LOCALAPPDATA%\1Password\config\ssh\agent.toml` probably does not exist yet: create it with a `[[ssh-keys]]` / `vault = "<name>"` block per vault.
 
 ## Safety rules
 

@@ -139,6 +139,7 @@ then:
 |---------|---------------|
 | `Load key "...pub": invalid format` then `Permission denied (publickey)` | The agent holds no matching key, so ssh tried to parse the `.pub` as a private key. Run the `ssh-add -L` check (step 5). |
 | `ssh-add -L`: `The agent has no identities` | The item is not of category *SSH Key*, or its vault is not listed in `agent.toml`. Restart 1Password after editing `agent.toml`. |
+| Windows: `ssh -T git@github.com` works but `git clone` / `git push` fails with `invalid format` then `Permission denied (publickey)` | `git` runs Git for Windows' bundled MSYS ssh, which cannot reach the agent's named pipe. Set `core.sshCommand` to `C:/Windows/System32/OpenSSH/ssh.exe ...` (the scripts do it, see [docs/windows.md](docs/windows.md)). |
 | `ssh-add -L` fails with `Error connecting to agent` | The *Use the SSH agent* option is off, or the app is not running / locked. |
 | `ssh-add -L` works only with the explicit socket, not in your shell | `SSH_AUTH_SOCK` points to the system agent. That is fine: `IdentityAgent` in `~/.ssh/config` overrides it for `ssh` and `git`. |
 | `Too many authentication failures` | The agent offered all its keys and the server gave up (`MaxAuthTries`). Add `IdentitiesOnly yes` and an `IdentityFile ...pub` to the host. |

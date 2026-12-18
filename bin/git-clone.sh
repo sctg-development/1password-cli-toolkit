@@ -109,8 +109,16 @@ fi
 # repository's config. "IdentitiesOnly=yes -i <file>.pub" makes ssh offer only
 # that key (the agent still does the signing; the .pub file is just a selector).
 # With -n the user chose to leave authentication to ~/.ssh/config: plain clone.
+# Git Bash on Windows: Git for Windows' bundled MSYS ssh cannot reach the 1Password
+# agent (a Windows named pipe), so use the Windows OpenSSH client explicitly.
+sshBin="ssh"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    winSsh="$(cygpath -m "${SYSTEMROOT:-${SystemRoot:-C:/Windows}}")/System32/OpenSSH/ssh.exe"
+    [ ! -x "$(cygpath -u "$winSsh")" ] || sshBin="$winSsh" ;;
+esac
 if [ "$pin" = 1 ]; then
-  git clone -c core.sshCommand="ssh -o IdentitiesOnly=yes -i '$pubKeyFile'" "$url" "$target"
+  git clone -c core.sshCommand="$sshBin -o IdentitiesOnly=yes -i '$pubKeyFile'" "$url" "$target"
 else
   git clone "$url" "$target"
 fi

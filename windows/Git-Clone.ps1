@@ -116,7 +116,10 @@ if ((Test-Path -LiteralPath $Directory) -and (Get-ChildItem -LiteralPath $Direct
 $cloneArgs = @('clone')
 if (-not $NoPinAuthKey) {
   $keyForSsh = (Resolve-Path -LiteralPath $KeyFile).Path -replace '\\', '/'
-  $cloneArgs += @('-c', "core.sshCommand=ssh -o IdentitiesOnly=yes -i '$keyForSsh'")
+  # Git for Windows bundles an MSYS ssh that cannot reach the 1Password agent
+  # (Windows named pipe): use the Windows OpenSSH client explicitly.
+  $sshExe = ("$env:SystemRoot\System32\OpenSSH\ssh.exe") -replace '\\', '/'
+  $cloneArgs += @('-c', "core.sshCommand=$sshExe -o IdentitiesOnly=yes -i '$keyForSsh'")
 }
 $cloneArgs += @($Url, $Directory)
 & git @cloneArgs
