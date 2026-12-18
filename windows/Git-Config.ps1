@@ -70,8 +70,9 @@
 .NOTES
   Requires git >= 2.34 and the 1Password desktop app with its SSH agent
   enabled. Exit status: 0 success, 1 usage or missing prerequisite.
-  Written from 1Password's documentation; not yet tested on a real Windows
-  machine (syntax checked with PowerShell 7.4 only).
+  Tested on Windows 11 with Windows OpenSSH and the 1Password agent
+  (authentication key pinning). Signing through op-ssh-sign.exe has not been
+  exercised end to end yet.
 #>
 [CmdletBinding()]
 param(

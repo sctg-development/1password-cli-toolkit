@@ -60,7 +60,7 @@
 .NOTES
   Requires git >= 2.34 and Git-Config.ps1 in the same folder. Exit status:
   0 success, non-zero on invalid URL, missing key or failed clone.
-  Not yet tested on a real Windows machine.
+  Tested on Windows 11 with Windows OpenSSH and the 1Password agent.
 #>
 [CmdletBinding()]
 param(

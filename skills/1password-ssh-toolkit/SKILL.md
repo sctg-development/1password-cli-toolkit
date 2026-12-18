@@ -5,7 +5,7 @@ description: Set up, diagnose and repair SSH keys stored in 1Password with OpenS
 
 # 1Password SSH toolkit
 
-Helpers of this repository (`bin/`, `windows/`, `docs/`). Read the matching file in `docs/` before changing anything non-trivial.
+Helpers of the repository `sctg-development/1password-cli-toolkit` (`bin/`, `windows/`, `docs/`). Installing this skill copies only this file, not the scripts: if the commands below are not on the machine, clone the repository (`git clone https://github.com/sctg-development/1password-cli-toolkit.git`) and run them from there. Read the matching file in `docs/` before changing anything non-trivial.
 
 ## Mental model (get this right first)
 
@@ -54,4 +54,5 @@ Scripts print their options with `-h`. Exit codes of the sync/load scripts: 0 ok
 - Several GitHub accounts on one machine: always pin the authentication key per repository (`core.sshCommand`).
 - `libssh` (Ansible `network_cli`) does not expand variables in `IdentityAgent`: use a literal path. A `.pub` passed as private key does not work with `libssh`.
 - Git Bash: `bin/git-config.sh` works as is. Git needs `C:/...` style paths for `gpg.ssh.program`; the script converts them.
-- The Windows PowerShell scripts and the desktop-app paths are documented but not fully tested end to end; say so when a Windows or macOS-specific step fails, and ask the user for the exact error.
+- Windows: the PowerShell scripts (`Sync-PubKeys.ps1`, `Git-Config.ps1`, `Git-Clone.ps1`) are validated on Windows 11 with Windows OpenSSH and the 1Password agent; trust them, and diagnose a failure with the steps above (agent pipe, `agent.toml`, `core.sshCommand`) rather than suspecting the scripts. Run them with `powershell -ExecutionPolicy Bypass -File ...`; `Git-Clone.ps1` needs `Git-Config.ps1` in the same folder, so never copy one without the other.
+- Not exercised end to end yet: the macOS socket location and signing through `op-ssh-sign` on any platform. Say so when one of those steps fails, and ask the user for the exact error.

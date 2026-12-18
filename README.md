@@ -170,9 +170,9 @@ Every script prints its options with `-h`.
 
 ## Status and limits
 
-Written and tested on **Linux (Ubuntu, headless, service accounts)**. The desktop-app paths - `git-config.sh` with
-1Password's `op-ssh-sign`, the macOS socket location, and everything on Windows - follow 1Password's documentation but have
-**not been exercised end to end** in this release. Reports and fixes are welcome.
+Tested on **Linux (Ubuntu, headless, service accounts)** and on **Windows 11** (PowerShell scripts, Windows OpenSSH and the
+1Password agent). The macOS socket location and commit signing through 1Password's `op-ssh-sign` follow 1Password's
+documentation but have **not been exercised end to end** yet. Reports and fixes are welcome.
 
 * `libssh` (used by Ansible's `network_cli` with `ansible-pylibssh`) does not expand environment variables in
   `IdentityAgent`: use a literal socket path (see docs/headless.md).
