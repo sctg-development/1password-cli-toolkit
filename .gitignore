@@ -1,0 +1,5 @@
+# Never commit private key material (the signing key lives in 1Password).
+*.pfx
+*.p12
+*.key
+privkey.pem

@@ -1,0 +1,8 @@
+# PowerShell scripts carry an Authenticode signature computed over their exact
+# bytes. Any end-of-line conversion at checkout (core.autocrlf, or LF on
+# Linux/macOS) would invalidate it, so Git must store and restore them verbatim.
+# Scripts are therefore committed with CRLF line endings (what Windows expects).
+*.ps1 -text
+# Shell scripts must keep LF endings whatever the platform.
+*.sh text eol=lf
+.githooks/* text eol=lf

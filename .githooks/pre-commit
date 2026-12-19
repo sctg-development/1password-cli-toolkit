@@ -1,0 +1,82 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright 2026 SCTG Development - Ronan LE MEILLAT
+#
+# pre-commit hook: Authenticode-sign the staged PowerShell scripts.
+#
+# WHY: Windows machines that enforce an execution policy (RemoteSigned /
+# AllSigned) trust a script only if it carries a signature chained to a trusted
+# CA. Signing in a hook means nobody can forget to do it. The private key never
+# lives on disk: the signers fetch it from 1Password for the duration of the run.
+#
+# ENABLE (once per clone):  git config core.hooksPath .githooks
+#   (bin/git-config.sh and windows/Git-Config.ps1 do not do it for you: this hook
+#   only concerns maintainers who own access to the signing item.)
+# SKIP once:                SKIP_PS1_SIGNING=1 git commit ...   (or --no-verify)
+#
+# HOW:
+#   1. Select staged *.ps1 whose content really changed (see needs_signing).
+#   2. Refuse files that also have unstaged edits: signing rewrites the file and
+#      re-staging it would silently stage those edits too.
+#   3. Run the platform signer (PowerShell on Windows, osslsigncode elsewhere).
+#   4. `git add` the signed files so the commit contains the signed version.
+# POSIX sh only: this runs under Git Bash on Windows as well as Linux/macOS.
+set -eu
+
+[ "${SKIP_PS1_SIGNING:-0}" = 1 ] && exit 0
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+# norm: print a script without its signature block, with LF endings and without
+# trailing blank lines, so that a file and its signed copy compare equal.
+norm() {
+  tr -d '\r' | awk '
+    /^# SIG # Begin signature block/ { exit }
+    { l[NR] = $0 }
+    END { n = NR; while (n > 0 && l[n] == "") n--; for (i = 1; i <= n; i++) print l[i] }'
+}
+
+# needs_signing <file>: succeed when the staged content must be (re)signed.
+#   - Not in HEAD yet, or its code differs from HEAD's: sign.
+#   - Same code as HEAD (e.g. only a mode change): HEAD's signature is still
+#     valid, but only if the staged copy still carries it.
+needs_signing() {
+  staged="$(git show ":$1" | norm)"
+  git cat-file -e "HEAD:$1" 2>/dev/null || return 0
+  head_code="$(git show "HEAD:$1" | norm)"
+  [ "$staged" != "$head_code" ] && return 0
+  git show ":$1" | grep -q '^# SIG # Begin signature block' || return 0
+  return 1
+}
+
+files=""
+# --diff-filter=ACM: added, copied or modified (deleted files cannot be signed).
+for f in $(git diff --cached --name-only --diff-filter=ACM -- '*.ps1'); do
+  if needs_signing "$f"; then files="$files $f"; fi
+done
+[ -n "$files" ] || exit 0
+
+for f in $files; do
+  if ! git diff --quiet -- "$f"; then
+    echo "pre-commit: '$f' has unstaged changes; stage or stash them first" >&2
+    echo "            (signing rewrites the file and it would be staged whole)." >&2
+    exit 1
+  fi
+done
+
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Git for Windows: use the native signer (Set-AuthenticodeSignature).
+    # shellcheck disable=SC2086
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$root/windows/Sign-Scripts.ps1")" $files
+    ;;
+  *)
+    # shellcheck disable=SC2086
+    "$root/bin/sign-scripts.sh" $files
+    ;;
+esac
+
+# shellcheck disable=SC2086
+git add -- $files
+echo "pre-commit: signed:$files"

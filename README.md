@@ -152,6 +152,7 @@ then:
 
 * [docs/headless.md](docs/headless.md) - service accounts, several vaults, systemd agent, `ssh_config`, Ansible.
 * [docs/commit-signing.md](docs/commit-signing.md) - signing Git commits with a 1Password key, troubleshooting.
+* [docs/code-signing.md](docs/code-signing.md) - Authenticode signing of the `.ps1` scripts (pre-commit hook, 1Password, trust for cloners).
 * [docs/windows.md](docs/windows.md) - `Sync-PubKeys.ps1` and the 1Password agent on Windows.
 * [examples/](examples) - `op-vaults.conf` and `ssh_config` templates.
 
