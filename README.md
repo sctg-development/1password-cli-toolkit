@@ -111,6 +111,8 @@ cd /path/to/your/repo
 ~/.ssh/git-config.sh -e <verified-email> -u <github-account>
 ```
 
+`-e auto` builds your GitHub no-reply address (`<id>+<login>@users.noreply.github.com`) for you from the account (`-u`, or the one named in the key file), by reading the numeric id from the GitHub API. The `.sh` scripts then need `curl` and `jq` (the script prints how to install `jq` if it is missing); the PowerShell scripts need nothing extra (`-Email auto`).
+
 **Cloning a new repository** does both steps at once (the key is pinned before the clone, so the right account is used from the first call):
 
 ```bash

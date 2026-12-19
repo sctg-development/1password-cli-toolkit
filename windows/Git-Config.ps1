@@ -47,6 +47,11 @@
 .PARAMETER Email
   Verified e-mail of the GitHub account (the ID+login@users.noreply.github.com
   address always qualifies). Asked interactively if missing.
+  Pass "auto" to build that no-reply address automatically: the numeric id is
+  read from the GitHub API (https://api.github.com/users/<login>) for the
+  account given by -GitHubUser, or else named in the key file
+  (id_ed25519_<account>_github.pub). No extra tool is needed (unlike the .sh
+  scripts, which need jq).
 
 .PARAMETER GitHubUser
   GitHub account; selects "<Dir>\id_ed25519_<account>_github.pub". Asked
@@ -107,13 +112,33 @@ if ((& git rev-parse --is-inside-work-tree 2>$null) -ne 'true') {
   throw "Run this inside a Git repository."
 }
 
-if (-not $Email) { $Email = Read-Host "Enter your GitHub verified email" }
+# Resolve the key first: "-Email auto" may need the account name from its file name.
 if (-not $KeyFile) {
   if (-not $GitHubUser) { $GitHubUser = Read-Host "Enter your GitHub account" }
   $KeyFile = Join-Path $Dir "id_ed25519_${GitHubUser}_github.pub"
 }
 if (-not (Test-Path -LiteralPath $KeyFile)) {
   throw "Public key not found: $KeyFile (run Sync-PubKeys.ps1, or check the item title)"
+}
+
+if (-not $Email) { $Email = Read-Host "Enter your GitHub verified email (or 'auto')" }
+if ($Email -eq 'auto') {
+  if (-not $GitHubUser) {
+    # No -GitHubUser: recover the account from "id_ed25519_<account>_github.pub".
+    $km = [regex]::Match((Split-Path -Leaf $KeyFile), '^id_ed25519_(?<account>.+)_github\.pub\z')
+    if (-not $km.Success) { throw "-Email auto: cannot guess the GitHub account from '$KeyFile'; pass -GitHubUser." }
+    $GitHubUser = $km.Groups['account'].Value
+  }
+  # GitHub's rule for account names; also keeps the value safe inside the URL.
+  if ($GitHubUser -notmatch '^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}\z') { throw "Invalid GitHub account name: '$GitHubUser'" }
+  try {
+    # Unauthenticated: 60 requests per hour and per IP, plenty for a one-off setup.
+    $ghUser = Invoke-RestMethod -Uri "https://api.github.com/users/$GitHubUser" -Headers @{ Accept = 'application/vnd.github+json' }
+  } catch {
+    throw "Could not query the GitHub API for '$GitHubUser' (unknown account, network down or rate limit): $($_.Exception.Message)"
+  }
+  $Email = "$($ghUser.id)+$($ghUser.login)@users.noreply.github.com"
+  "Using GitHub no-reply address: $Email"
 }
 
 # ------------------------------------------------------------- op-ssh-sign --

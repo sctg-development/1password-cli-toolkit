@@ -41,10 +41,12 @@
 #     -u  GitHub account whose key is used (file ~/.ssh/pub/id_ed25519_<account>_github.pub).
 #         Asked interactively (default: the repository owner) when omitted.
 #     -e  verified e-mail to commit with; asked by git-config.sh when omitted.
+#         "-e auto" derives the GitHub no-reply address from the account (needs curl and jq).
 #     -k, -m, -n  passed through to git-config.sh (see its header).
 #   directory defaults to the repository name, like `git clone`.
 #
 # REQUIREMENTS: git, git-config.sh next to this script (both are installed in ~/.ssh).
+#               curl and jq only when -e auto is used.
 # Compatible with bash 3.2 (macOS default) and Git Bash on Windows.
 set -euo pipefail
 
@@ -98,6 +100,15 @@ if [ -z "$pubKeyFile" ]; then
 fi
 [ -f "$pubKeyFile" ] || { echo "Public key not found: $pubKeyFile (run sync-pubkeys.sh)" >&2; exit 1; }
 
+# "-e auto" needs jq: fail now, with install instructions, rather than after the clone.
+if [ "$email" = auto ] && ! command -v jq >/dev/null 2>&1; then
+  echo "'jq' is required for '-e auto' but was not found. Install it, then retry:" >&2
+  echo "  macOS: brew install jq | Debian/Ubuntu: sudo apt install jq | Fedora: sudo dnf install jq" >&2
+  echo "  Windows (Git Bash): winget install jqlang.jq (then restart the terminal) | other: https://jqlang.org/download/" >&2
+  echo "Or pass the address yourself: -e <id>+<login>@users.noreply.github.com" >&2
+  exit 1
+fi
+
 here="$(cd "$(dirname "$0")" && pwd)"
 [ -x "$here/git-config.sh" ] || { echo "git-config.sh not found next to this script ($here)" >&2; exit 1; }
 if [ -e "$target" ] && [ -n "$(ls -A "$target" 2>/dev/null)" ]; then
@@ -129,6 +140,7 @@ fi
 args=(-k "$pubKeyFile")
 [ -z "$email" ] || args+=(-e "$email")
 [ -z "$mode" ]  || args+=(-m "$mode")
+[ -z "$githubUser" ] || args+=(-u "$githubUser")   # lets "-e auto" know the account
 [ "$pin" = 1 ]  || args+=(-n)
 cd "$target"
 "$here/git-config.sh" "${args[@]}"

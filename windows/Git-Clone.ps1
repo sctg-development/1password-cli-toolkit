@@ -49,6 +49,8 @@
 
 .PARAMETER Email
   Verified e-mail to commit with. Asked by Git-Config.ps1 when omitted.
+  "auto" derives the GitHub no-reply address (<id>+<login>@users.noreply.github.com)
+  from the account, see Git-Config.ps1.
 
 .PARAMETER KeyFile, SignerPath, Dir, NoPinAuthKey
   Same meaning as in Git-Config.ps1 (-NoPinAuthKey also makes the clone use
@@ -130,6 +132,7 @@ if ($LASTEXITCODE -ne 0) { throw "git clone failed (exit $LASTEXITCODE)" }
 # (e.g. for a missing e-mail) keep applying.
 $configArgs = @{ KeyFile = $KeyFile; Dir = $Dir }
 if ($Email)         { $configArgs.Email = $Email }
+if ($GitHubUser)    { $configArgs.GitHubUser = $GitHubUser }   # lets "-Email auto" know the account
 if ($SignerPath)    { $configArgs.SignerPath = $SignerPath }
 if ($NoPinAuthKey)  { $configArgs.NoPinAuthKey = $true }
 Push-Location -LiteralPath $Directory

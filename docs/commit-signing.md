@@ -20,7 +20,19 @@ cd /path/to/repo
 ~/.ssh/git-config.sh -e <verified-email> -u <github-account>      # or answer the prompts
 ```
 
-Options: `-e` email, `-u` GitHub account, `-k` public key file (instead of `-u`), `-m auto|1password|agent`, `-n` do not pin the authentication key.
+Options: `-e` email (or `auto`, see below), `-u` GitHub account, `-k` public key file (instead of `-u`), `-m auto|1password|agent`, `-n` do not pin the authentication key.
+
+### Automatic no-reply address (`-e auto`)
+
+`-e auto` (PowerShell: `-Email auto`) computes the `<id>+<login>@users.noreply.github.com` address for you. The login is `-u`
+(`-GitHubUser`) or, when omitted, the account named in the key file (`id_ed25519_<account>_github.pub`); the numeric id is
+read from the public GitHub API (`https://api.github.com/users/<login>`, unauthenticated, 60 requests/hour/IP). With a key
+file not following that naming and no `-u`, the script stops and asks for `-u`.
+
+* `.sh` scripts need `curl` and `jq`. If `jq` is missing the script stops with install commands (`brew install jq`,
+  `sudo apt install jq`, `sudo dnf install jq`, `winget install jqlang.jq`, or <https://jqlang.org/download/>).
+  `git-clone.sh` checks this **before** cloning.
+* PowerShell scripts use `Invoke-RestMethod`: no extra tool.
 
 The script also sets `core.sshCommand` to `ssh -o IdentitiesOnly=yes -i <same .pub file>`, so `git fetch` / `git push` authenticate with that key and no other. The key must therefore also be registered on GitHub as an **Authentication Key** (a key can be registered twice, once per type).
 
@@ -35,7 +47,7 @@ The script also sets `core.sshCommand` to `ssh -o IdentitiesOnly=yes -i <same .p
 It validates the URL first (only `git@github.com:<owner>/<repo>[.git]` and `ssh://git@github.com[:22]/<owner>/<repo>[.git]`
 are accepted), clones with `-c core.sshCommand="ssh -o IdentitiesOnly=yes -i <key>.pub"` so the first network call already
 uses the right key, then runs `git-config.sh` inside the clone. `-u` defaults, when omitted, to a prompt proposing the
-repository owner; `-e` is asked by `git-config.sh` when omitted. `-k`, `-m` and `-n` are passed through. The target
+repository owner; `-e` is asked by `git-config.sh` when omitted (`-e auto` is supported, `-u` is then forwarded so the account is known). `-k`, `-m` and `-n` are passed through. The target
 directory defaults to the repository name and must not exist or must be empty.
 
 ## Two modes

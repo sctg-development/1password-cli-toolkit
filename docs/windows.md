@@ -71,6 +71,10 @@ in the clone (it must stay in the same folder):
 powershell -ExecutionPolicy Bypass -File C:\path\to\windows\Git-Clone.ps1 -GitHubUser <account> -Email <verified-email> git@github.com:<owner>/<repo>.git
 ```
 
+`-Email auto` computes your `<id>+<login>@users.noreply.github.com` address from the GitHub API (account from `-GitHubUser`, or
+from the key file name); nothing extra to install. The Git Bash `.sh` scripts accept `-e auto` too but need `curl` and `jq`
+(`winget install jqlang.jq`).
+
 Parameters: `-Url`, `-Directory`, `-GitHubUser`, `-Email`, `-KeyFile`, `-SignerPath`, `-Dir`, `-NoPinAuthKey`.
 Git Bash alternative: `bash bin/git-clone.sh -u <account> -e <email> <url>`.
 

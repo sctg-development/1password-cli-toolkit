@@ -49,11 +49,16 @@
 # exported by sync-pubkeys.sh. No private key is ever read by this script.
 #
 # USAGE (inside a Git repository)
-#   ./git-config.sh [-e email] [-u github_account] [-m auto|1password|agent] [-k pubkey_file] [-n]
+#   ./git-config.sh [-e email|auto] [-u github_account] [-m auto|1password|agent] [-k pubkey_file] [-n]
+#     -e auto  build the GitHub no-reply address "<id>+<login>@users.noreply.github.com"
+#              by asking the GitHub API for the numeric id of the account. The account
+#              is -u, or else the one named in the key file
+#              (id_ed25519_<account>_github.pub). Needs curl and jq.
 #     -n  do not set core.sshCommand (leave authentication to ~/.ssh/config)
 #   Missing -e / -u values are asked interactively.
 #
 # REQUIREMENTS: git >= 2.34, OpenSSH ssh-keygen >= 8.2 (macOS 12+, any recent Linux).
+#               curl and jq only when -e auto is used.
 # Compatible with bash 3.2 (macOS default) and Git Bash on Windows.
 set -euo pipefail
 
@@ -74,12 +79,60 @@ case "$mode" in auto|1password|agent) ;; *) echo "Invalid mode: $mode" >&2; exit
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 \
   || { echo "Run this inside a Git repository." >&2; exit 1; }
 
-[ -n "$verifiedEmail" ] || read -r -p "Enter your GitHub verified email: " verifiedEmail
+# resolve_noreply_email <login>
+#   Print the GitHub no-reply address of <login> ("<id>+<login>@users.noreply.github.com")
+#   on stdout. The numeric id comes from the public GitHub API (unauthenticated:
+#   60 requests per hour and per IP, plenty for a one-off configuration).
+#   Why jq: it is the robust way to read a JSON field from the API answer in a
+#   shell script; the script stops with install instructions when it is missing.
+#   Returns: 0 on success; 1 (message on stderr) on a bad login, missing tool,
+#   network failure or unknown account.
+resolve_noreply_email() {
+  local login="$1" json id canonical
+  local login_re='^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$'   # GitHub's rule for account names
+  [[ "$login" =~ $login_re ]] || { echo "Invalid GitHub account name: '$login'" >&2; return 1; }
+  if ! command -v jq >/dev/null 2>&1; then
+    {
+      echo "'jq' is required for '-e auto' but was not found. Install it, then retry:"
+      echo "  macOS:                  brew install jq"
+      echo "  Debian / Ubuntu:        sudo apt install jq"
+      echo "  Fedora / RHEL:          sudo dnf install jq"
+      echo "  Windows (Git Bash):     winget install jqlang.jq   (then restart the terminal)"
+      echo "  Other / manual:         https://jqlang.org/download/"
+      echo "Or pass the address yourself: -e <id>+<login>@users.noreply.github.com"
+    } >&2
+    return 1
+  fi
+  command -v curl >/dev/null 2>&1 || { echo "'curl' is required for '-e auto' but was not found." >&2; return 1; }
+  json="$(curl -fsS -H 'Accept: application/vnd.github+json' "https://api.github.com/users/$login")" \
+    || { echo "Could not query the GitHub API for '$login' (unknown account, network down or rate limit)." >&2; return 1; }
+  id="$(printf '%s' "$json" | jq -r '.id // empty')"
+  canonical="$(printf '%s' "$json" | jq -r '.login // empty')"   # canonical letter case
+  [ -n "$id" ] && [ -n "$canonical" ] || { echo "Unexpected GitHub API answer for '$login'." >&2; return 1; }
+  printf '%s+%s@users.noreply.github.com' "$id" "$canonical"
+}
+
+# The key is resolved before the e-mail because "-e auto" may need the account
+# name found in the key file name.
 if [ -z "$pubKeyFile" ]; then
   [ -n "$githubUser" ] || read -r -p "Enter your GitHub account: " githubUser
   pubKeyFile="$HOME/.ssh/pub/id_ed25519_${githubUser}_github.pub"
 fi
 [ -f "$pubKeyFile" ] || { echo "Public key not found: $pubKeyFile" >&2; exit 1; }
+
+[ -n "$verifiedEmail" ] || read -r -p "Enter your GitHub verified email (or 'auto'): " verifiedEmail
+if [ "$verifiedEmail" = auto ]; then
+  if [ -z "$githubUser" ]; then
+    # No -u: recover the account from "id_ed25519_<account>_github.pub".
+    githubUser="$(basename "$pubKeyFile")"
+    case "$githubUser" in
+      id_ed25519_*_github.pub) githubUser="${githubUser#id_ed25519_}"; githubUser="${githubUser%_github.pub}" ;;
+      *) echo "-e auto: cannot guess the GitHub account from '$pubKeyFile'; pass -u <account>." >&2; exit 1 ;;
+    esac
+  fi
+  verifiedEmail="$(resolve_noreply_email "$githubUser")" || exit 1
+  echo "Using GitHub no-reply address: $verifiedEmail"
+fi
 
 # ---------------------------------------------------- 1Password desktop app --
 signer=""
